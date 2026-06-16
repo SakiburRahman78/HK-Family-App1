@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Spend </title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="service-worker" href="service-worker.js">
+<meta name="theme-color" content="#2563eb">
+
+<link rel="apple-touch-icon" href="weekly.png">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <script>
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js")
+    .then(() => console.log("PWA Ready"));
+}
+</script>
+    <button id="themeToggle">
+🌙
+</button>
+<button id="installBtn">
+📲 Install App
+</button>
+
+<script>
+let deferredPrompt;
+
+window.addEventListener(
+'beforeinstallprompt',
+(e)=>{
+e.preventDefault();
+deferredPrompt=e;
+
+document
+.getElementById('installBtn')
+.hidden=false;
+});
+
+installBtn.onclick=async()=>{
+
+deferredPrompt.prompt();
+
+const choice=
+await deferredPrompt.userChoice;
+
+if(choice.outcome==='accepted'){
+console.log('Installed');
+}
+
+};
+</script>    
+
+<div class="container">
+
+<div class="card">
+<h2>Daily Spend </h2>
+
+<div class="summary">
+
+<div class="box income">
+<h4>Income</h4>
+<p id="income">0</p>
+</div>
+
+<div class="box expense">
+<h4>Expense</h4>
+<p id="expense">0</p>
+</div>
+
+<div class="box balance">
+<h4>Balance</h4>
+<p id="balance">0</p>
+</div>
+
+</div>
+</div>
+
+<div class="card">
+
+<select id="type">
+<option value="income">Income</option>
+<option value="expense">Expense</option>
+</select>
+
+<input type="text" id="title" placeholder="Description">
+
+<input type="number" id="amount" placeholder="Amount">
+
+<input type="date" id="date">
+
+<button onclick="addTransaction()">
+Save
+</button>
+
+</div>
+
+<div class="card">
+
+<input type="text" id="search"
+placeholder="Search..."
+onkeyup="renderTable()">
+
+<table>
+
+<thead>
+<tr>
+<th>Date</th>
+<th>Title</th>
+<th>Type</th>
+<th>Amount</th>
+<th>Delete/Edit</th>
+</tr>
+</thead>
+
+<tbody id="tableData">
+</tbody>
+
+</table>
+
+</div>
+
+<div class="card">
+<h3>Monthly Report</h3>
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+<div class="card">
+    <h3>📅 Monthly Report</h3>
+
+    <table class="report-table">
+        <thead>
+            <tr>
+                <th>Month</th>
+                <th>Income</th>
+                <th>Expense</th>
+                <th>Balance</th>
+            </tr>
+        </thead>
+
+        <tbody id="monthlyReport">
+        </tbody>
+    </table>
+</div>
+
+<script>
+
+let transactions =
+JSON.parse(localStorage.getItem("transactions")) || [];
+
+function saveData(){
+localStorage.setItem(
+"transactions",
+JSON.stringify(transactions)
+);
+}
+
+function addTransaction(){
+
+let type =
+document.getElementById("type").value;
+
+let title =
+document.getElementById("title").value;
+
+let amount =
+Number(document.getElementById("amount").value);
+
+let date =
+document.getElementById("date").value;
+
+if(!title || !amount || !date){
+alert("Fill all fields");
+return;
+}
+
+transactions.push({
+type,title,amount,date
+});
+
+saveData();
+
+document.getElementById("title").value="";
+document.getElementById("amount").value="";
+
+renderTable();
+updateSummary();
+updateChart();
+
+}
+
+function renderTable(){
+
+let search =
+document.getElementById("search")
+.value.toLowerCase();
+
+let html="";
+
+transactions
+.filter(t =>
+t.title.toLowerCase()
+.includes(search)
+)
+.reverse()
+.forEach(t=>{
+
+html += `
+<tr>
+<td>${t.date}</td>
+<td>${t.title}</td>
+<td>${t.type}</td>
+<td>${t.amount}</td>
+</tr>
+`;
+
+});
+
+document.getElementById("tableData")
+.innerHTML = html;
+
+}
+
+function updateSummary(){
+
+let income = 0;
+let expense = 0;
+
+transactions.forEach(t=>{
+
+if(t.type==="income")
+income += t.amount;
+else
+expense += t.amount;
+
+});
+
+document.getElementById("income")
+.innerText = income;
+
+document.getElementById("expense")
+.innerText = expense;
+
+document.getElementById("balance")
+.innerText = income-expense;
+
+}
+
+let chart;
+
+function updateChart(){
+
+let income=0;
+let expense=0;
+
+transactions.forEach(t=>{
+
+if(t.type==="income")
+income+=t.amount;
+else
+expense+=t.amount;
+
+});
+
+if(chart) chart.destroy();
+
+chart = new Chart(
+document.getElementById("chart"),
+{
+type:"doughnut",
+data:{
+labels:["Income","Expense"],
+datasets:[{
+data:[income,expense]
+}]
+}
+}
+);
+
+}
+function renderTable() {
+
+let html="";
+
+transactions.forEach((t,index)=>{
+
+html += `
+<tr>
+<td>${t.date}</td>
+<td>${t.title}</td>
+<td>${t.type}</td>
+<td>${t.amount}</td>
+
+<td>
+<button onclick="editItem(${index})">
+✏️
+</button>
+
+<button onclick="deleteItem(${index})">
+🗑️
+</button>
+</td>
+
+</tr>
+`;
+
+});
+
+document.getElementById("tableData").innerHTML=html;
+
+}
+function deleteItem(index){
+
+if(confirm("Delete this record?")){
+
+transactions.splice(index,1);
+
+saveData();
+renderTable();
+updateSummary();
+updateChart();
+
+}
+
+}
+function editItem(index){
+
+let t = transactions[index];
+
+document.getElementById("type").value=t.type;
+document.getElementById("title").value=t.title;
+document.getElementById("amount").value=t.amount;
+document.getElementById("date").value=t.date;
+
+transactions.splice(index,1);
+
+saveData();
+renderTable();
+
+}
+function generateMonthlyReport(){
+
+let report={};
+
+transactions.forEach(t=>{
+
+let month=t.date.substring(0,7);
+
+if(!report[month]){
+
+report[month]={
+income:0,
+expense:0
+};
+
+}
+
+if(t.type==="income")
+report[month].income+=t.amount;
+
+else
+report[month].expense+=t.amount;
+
+});
+
+let html="";
+
+for(let month in report){
+
+html += `
+<tr>
+<td>${month}</td>
+<td>${report[month].income}</td>
+<td>${report[month].expense}</td>
+<td>${report[month].income-report[month].expense}</td>
+</tr>
+`;
+
+}
+
+document.getElementById("monthlyReport").innerHTML=html;
+
+}
+function generateMonthlyReport(){
+
+let monthly={};
+
+transactions.forEach(item=>{
+
+let month=item.date.slice(0,7);
+
+if(!monthly[month]){
+monthly[month]={
+income:0,
+expense:0
+};
+}
+
+if(item.type==="income"){
+monthly[month].income+=item.amount;
+}else{
+monthly[month].expense+=item.amount;
+}
+
+});
+
+let html="";
+
+Object.keys(monthly)
+.sort()
+.reverse()
+.forEach(month=>{
+
+let income=monthly[month].income;
+let expense=monthly[month].expense;
+let balance=income-expense;
+
+html+=`
+<tr>
+<td>${month}</td>
+<td>৳${income}</td>
+<td>৳${expense}</td>
+<td>৳${balance}</td>
+</tr>
+`;
+
+});
+
+document.getElementById("monthlyReport").innerHTML=html;
+
+}
+const themeBtn=document.getElementById("themeToggle");
+
+if(localStorage.getItem("theme")==="dark"){
+document.body.classList.add("dark");
+themeBtn.innerHTML="☀️";
+}
+
+themeBtn.onclick=()=>{
+
+document.body.classList.toggle("dark");
+
+if(document.body.classList.contains("dark")){
+localStorage.setItem("theme","dark");
+themeBtn.innerHTML="☀️";
+}else{
+localStorage.setItem("theme","light");
+themeBtn.innerHTML="🌙";
+}
+
+};
+
+
+generateMonthlyReport();
+renderTable();
+updateSummary();
+updateChart();
+footer();
+<footer class="app-footer">
+    <p>© 2026 Daily Spend Premium</p>
+    <small>Version 1.0.0</small>
+</footer>
+</script>
+
+
+</body>
+</html>
